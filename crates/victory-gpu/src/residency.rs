@@ -42,6 +42,80 @@ pub(crate) fn upload_refused() -> bool {
     crate::host::coarse_ms() < RETRY_UPLOAD_AT.load(Ordering::Relaxed)
 }
 
+/// CPU-visible buffers not asked of the system, and asked and refused.
+static BUFFERS: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
+/// The end of the moment after a CPU-visible buffer was refused for want of
+/// memory (its own: a texture refused does not start it), and the smallest
+/// refused in it: smaller ones are still asked for.
+static BUFFER_RETRY_AT: AtomicU64 = AtomicU64::new(0);
+static REFUSED_FROM: AtomicU64 = AtomicU64::new(u64::MAX);
+
+/// Whether a buffer of `size` is not asked for at `now`: in the moment after
+/// one of `from` bytes or fewer was refused, those as large. Smaller ones
+/// are asked for: when a 64 MB buffer was refused, buffers of 64 KB still
+/// came, and refusing them too starved every list of its uploads.
+fn refuses(now: u64, retry_at: u64, from: u64, size: u64) -> bool {
+    now < retry_at && size >= from
+}
+
+/// Whether the `n`th of a repeated event is logged: the first and every
+/// thousandth.
+fn logged(n: u64) -> bool {
+    n == 1 || n.is_multiple_of(1000)
+}
+
+/// Whether a CPU-visible buffer is not asked of the system now: in the
+/// moment after one was refused for want of memory ([`buffer_failed`]),
+/// the next ones as large are refused as well, and each refused call costs
+/// the asking thread time. One run on 16 GB of RAM asked 184,000 times in
+/// three minutes, 2,300 a second at the end, each followed by a warning.
+/// Smaller ones are asked for ([`refuses`]).
+/// `VICTORY_BUFFER_RETRY=1`: each is asked of the system, as before.
+pub(crate) fn buffer_refused(kind: &'static str, size: u64) -> bool {
+    static RETRY: OnceLock<bool> = OnceLock::new();
+    if *RETRY.get_or_init(|| std::env::var("VICTORY_BUFFER_RETRY").is_ok_and(|v| v.trim() == "1"))
+        || !refuses(
+            crate::host::coarse_ms(),
+            BUFFER_RETRY_AT.load(Ordering::Relaxed),
+            REFUSED_FROM.load(Ordering::Relaxed),
+            size,
+        )
+    {
+        return false;
+    }
+    let n = BUFFERS[0].fetch_add(1, Ordering::Relaxed) + 1;
+    if logged(n) {
+        tracing::info!(
+            kind,
+            size,
+            not_asked = n,
+            "CPU-visible buffers not asked of the system in the moment after it ran out of memory, since the start (VICTORY_BUFFER_RETRY=1: asked)"
+        );
+    }
+    true
+}
+
+/// A CPU-visible buffer the system refused: opens the moment of
+/// [`allocation_error`] and logs the first and every thousandth.
+pub(crate) fn buffer_failed(kind: &'static str, error: &windows::core::Error, size: u64) {
+    if error.code() == windows::Win32::Foundation::E_OUTOFMEMORY {
+        // A new moment starts from this size; one still open takes the
+        // smaller of the two.
+        let now = crate::host::coarse_ms();
+        if now < BUFFER_RETRY_AT.load(Ordering::Relaxed) {
+            REFUSED_FROM.fetch_min(size, Ordering::Relaxed);
+        } else {
+            REFUSED_FROM.store(size, Ordering::Relaxed);
+        }
+        BUFFER_RETRY_AT.fetch_max(now.saturating_add(500), Ordering::Relaxed);
+    }
+    allocation_error(error);
+    let n = BUFFERS[1].fetch_add(1, Ordering::Relaxed) + 1;
+    if logged(n) {
+        tracing::warn!(error = %error, kind, size, refused = n, "no CPU-visible buffer (the first and every thousandth refusal logged)");
+    }
+}
+
 fn sample_commit(now: u64) -> u64 {
     let next = NEXT_COMMIT_SAMPLE.load(Ordering::Relaxed);
     if now >= next
@@ -176,6 +250,26 @@ pub(crate) fn prefetch_limit(bytes: u64, pressure: bool, critical: bool, limited
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refused_buffer_holds_back_only_those_as_large_for_its_moment() {
+        let from = 64 << 20;
+        // In the moment: 64 MB and larger are not asked for, 64 KB and 4 MB are.
+        assert!(refuses(1000, 1500, from, 64 << 20));
+        assert!(refuses(1000, 1500, from, 128 << 20));
+        assert!(!refuses(1000, 1500, from, 64 << 10));
+        assert!(!refuses(1000, 1500, from, 4 << 20));
+        // After it every size is asked for again.
+        assert!(!refuses(1500, 1500, from, 64 << 20));
+        // No refusal yet: nothing is held back.
+        assert!(!refuses(0, 0, u64::MAX, u64::MAX));
+    }
+
+    #[test]
+    fn repeated_refusals_log_the_first_and_every_thousandth() {
+        let said: Vec<u64> = (1..=3000).filter(|&n| logged(n)).collect();
+        assert_eq!(said, [1, 1000, 2000, 3000]);
+    }
 
     #[test]
     fn bake_and_lookahead_leave_room_for_live_game_allocations() {
