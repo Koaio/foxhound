@@ -455,8 +455,21 @@ fn back_list(kind: u32) -> This {
     list
 }
 
+/// How many threads translate lists when VICTORY_THIN_THREADS does not say:
+/// half the logical processors (about one a core) less one left to the
+/// title's own thread, from 2 to 8. Eight on a 6-core, 12-thread processor
+/// fought the title for its cores: measured there, 5 or 4 took the worst
+/// frames from about 770 ms to 140-165 ms for the same median.
+fn default_threads(logical: usize) -> usize {
+    (logical / 2).saturating_sub(1).clamp(2, 8)
+}
+
 fn start() {
-    let threads = std::env::var("VICTORY_THIN_THREADS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(8usize).clamp(1, 32);
+    let threads = std::env::var("VICTORY_THIN_THREADS")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or_else(|| default_threads(std::thread::available_parallelism().map_or(8, |n| n.get())))
+        .clamp(1, 32);
     for i in 0..threads {
         let worker = move || {
             crate::cores::keep_many_on_fast_cores("victory-list");
@@ -1051,6 +1064,12 @@ const MINE: [(usize, *const ()); 50] = [
 mod tests {
     use super::*;
     use std::cell::Cell;
+
+    #[test]
+    fn list_threads_follow_the_processor_leaving_the_title_a_core() {
+        let by_logical: Vec<usize> = [2, 4, 8, 12, 16, 24, 32].into_iter().map(default_threads).collect();
+        assert_eq!(by_logical, [2, 2, 3, 5, 7, 8, 8]);
+    }
 
     /// The pipeline the tests take for one of the bake's.
     pub(super) const BAKE: This = 0x1000 as This;
