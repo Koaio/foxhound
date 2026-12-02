@@ -679,7 +679,10 @@ fn page_table_mut() -> RwLockWriteGuard<'static, Pages> {
 
 /// The most pages of one section: `VICTORY_SECTION_MB=<MiB>` makes an
 /// allocation of sections of that many MiB at most (unset, 0 or not a
-/// number: all its pages in one section, as before; the launcher sets 16).
+/// number: all its pages in one section, as before). Not set by the launcher:
+/// on an i5-10400F with 16 GB of RAM and an RTX 3060, ten minutes with DLSS
+/// Performance at 1080p, 16 against unset gave no gain and felt worse
+/// (2026-12-02); mandy's measurements below are of a PC with 32 GB.
 ///
 /// The title asks for its 6.1 GiB of pages in one call and maps them a
 /// 64 KiB page at a time: one section with views by the hundred thousand.

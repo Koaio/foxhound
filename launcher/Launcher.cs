@@ -531,10 +531,6 @@ namespace Foxhound
             "VICTORY_HEAP_SYNC_AT_SUBMIT=1", "VICTORY_HELPER_PRIORITY=1", "VICTORY_AMBIENT=0.8", "VICTORY_AMBIENT_AIR=1.5",
             "VICTORY_AMBIENT_SPECULAR=1", "VICTORY_EARLY_DEPTH=1", "VICTORY_LEAVE_OUT=02384a60fda6f2d0,731a39171b568298",
             "VICTORY_PIPELINE_BOOK=1",
-            // The title's physical pages in sections of 16 MiB, not one section of 6.1 GiB (from ProjectLeonida/mandy:
-            // on a six-core Ryzen 5 7600X walking and turning, frame median 105.1 -> 91.7 ms, title memory held for
-            // mapping changes 43.2 -> 8.9 ms a frame).
-            "VICTORY_SECTION_MB=16",
             // A small copy at its place in a list into bytes no flight in the air declares, or none wrote lately, is
             // the title's own: what reads it on the CPU stops waiting for every flight (from ProjectLeonida/mandy:
             // on a six-core Ryzen 5 7600X, 8 A/B phases, frame median 88.5 -> 73.9 ms).
