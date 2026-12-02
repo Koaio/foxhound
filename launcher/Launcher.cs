@@ -535,12 +535,16 @@ namespace Foxhound
             // on a six-core Ryzen 5 7600X walking and turning, frame median 105.1 -> 91.7 ms, title memory held for
             // mapping changes 43.2 -> 8.9 ms a frame).
             "VICTORY_SECTION_MB=16",
+            // A small copy at its place in a list into bytes no flight in the air declares, or none wrote lately, is
+            // the title's own: what reads it on the CPU stops waiting for every flight (from ProjectLeonida/mandy:
+            // on a six-core Ryzen 5 7600X, 8 A/B phases, frame median 88.5 -> 73.9 ms).
+            "VICTORY_PLACED_TITLE=1",
         };
 
         // Switches that do not change a shader's translation: left out of the stamp that decides
         // whether the shaders are gone through again.
         public static readonly string[] NotOfShaders = {
-            "VICTORY_SECTION_MB", "VICTORY_DLSS", "VICTORY_DLSS_MODE", "VICTORY_DLSS_PRESET", "VICTORY_FRAMEGEN", "VICTORY_STREAMLINE_DIR", "VICTORY_VRAM_BUDGET_MB",
+            "VICTORY_SECTION_MB", "VICTORY_PLACED_TITLE", "VICTORY_DLSS", "VICTORY_DLSS_MODE", "VICTORY_DLSS_PRESET", "VICTORY_FRAMEGEN", "VICTORY_STREAMLINE_DIR", "VICTORY_VRAM_BUDGET_MB",
             "VICTORY_FRAME_INTERVAL_MS", "VICTORY_RECORD", "VICTORY_LOG", "VICTORY_GAME_DIR", "VICTORY_LEVELS_ON_DEMAND", "VICTORY_RIPE_BLOCKS",
             "VICTORY_AMBIENT", "VICTORY_AMBIENT_AIR", "VICTORY_AMBIENT_SPECULAR", "VICTORY_BVH_BUILDER", "VICTORY_DISPLAY", "VICTORY_LAUNCHER_KEYS", "VICTORY_CONTROLS_FILE",
             "VICTORY_PLACED_ORDER", "VICTORY_FRAMEGEN_FRAMES", "VICTORY_DATA_DIR", "VICTORY_GAMERTAG", "VICTORY_TEARING", "VICTORY_FSR_FRAMEGEN", "VICTORY_LEAVE_OUT", "VICTORY_HELPER_PRIORITY", "VICTORY_FG_RECT", "VICTORY_FG_BARS_CLEAR", "VICTORY_BCPACK_SAMPLES",
